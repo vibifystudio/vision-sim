@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vision Condition Simulator</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #1a1a2e;
+    color: #e0e0e0;
+    min-height: 100vh;
+  }
+  header {
+    padding: 16px 24px;
+    background: #16213e;
+    border-bottom: 1px solid #0f3460;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { font-size: 18px; font-weight: 600; }
+  .header-actions { display: flex; gap: 8px; }
+  .header-actions button {
+    padding: 6px 14px;
+    border: 1px solid #0f3460;
+    background: #16213e;
+    color: #e0e0e0;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .header-actions button:hover { background: #0f3460; }
+
+  .main {
+    display: flex;
+    height: calc(100vh - 57px);
+  }
+
+  /* Image comparison area */
+  .images {
+    flex: 1;
+    display: flex;
+    gap: 2px;
+    background: #0a0a1a;
+    padding: 12px;
+    min-width: 0;
+  }
+  .image-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .image-panel h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #888;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+  .image-wrapper {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .image-wrapper img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  #simCanvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  /* Controls sidebar */
+  .controls {
+    width: 340px;
+    min-width: 340px;
+    background: #16213e;
+    overflow-y: auto;
+    padding: 16px;
+    border-left: 1px solid #0f3460;
+  }
+  .control-group {
+    margin-bottom: 20px;
+    padding: 12px;
+    background: #1a1a3e;
+    border-radius: 8px;
+    border: 1px solid #0f3460;
+  }
+  .control-group h3 {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #e94560;
+  }
+  .control-group .description {
+    font-size: 11px;
+    color: #777;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .slider-row label {
+    width: 110px;
+    font-size: 12px;
+    color: #aaa;
+    flex-shrink: 0;
+  }
+  .slider-row input[type="range"] {
+    flex: 1;
+    margin: 0 8px;
+    accent-color: #e94560;
+  }
+  .slider-row .value {
+    width: 40px;
+    font-size: 11px;
+    color: #e94560;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Config output */
+  #configOutput {
+    display: none;
+    margin-top: 12px;
+    padding: 12px;
+    background: #0a0a1a;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 11px;
+    color: #aaa;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Vision Condition Simulator</h1>
+  <div class="header-actions">
+    <button onclick="resetAll()">Reset All</button>
+    <button onclick="copyConfig()">Copy Config</button>
+    <button onclick="loadConfig()">Load Config</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="images">
+    <div class="image-panel">
+      <h2>Normal Vision</h2>
+      <div class="image-wrapper">
+        <img id="originalImg" src="dog-park.jpg" alt="Original" crossorigin="anonymous">
+      </div>
+    </div>
+    <div class="image-panel">
+      <h2>Simulated Vision</h2>
+      <div class="image-wrapper">
+        <canvas id="simCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+
+    <!-- 1. Visual Static / Noise -->
+    <div class="control-group">
+      <h3>Visual Static / Noise</h3>
+      <div class="description">Constant TV-static grain across the entire visual field. Matches visual snow syndrome — tiny flickering dots everywhere.</div>
+      <div class="slider-row">
+        <label>Density</label>
+        <input type="range" id="noiseDensity" min="0" max="100" value="0">
+        <span class="value" id="noiseDensityVal">0</span>
+      </div>
+      <div class="slider-row">
+        <label>Dot size</label>
+        <input type="range" id="noiseDotSize" min="1" max="6" value="1">
+        <span class="value" id="noiseDotSizeVal">1</span>
+      </div>
+      <div class="slider-row">
+        <label>Contrast</label>
+        <input type="range" id="noiseContrast" min="0" max="100" value="50">
+        <span class="value" id="noiseContrastVal">50</span>
+      </div>
+    </div>
+
+    <!-- 2. Overexposure / Brightness -->
+    <div class="control-group">
+      <h3>Overexposure / Brightness</h3>
+      <div class="description">Everything feels too bright, like your eyes can't dim the incoming light. The "missing protective layer" feeling.</div>
+      <div class="slider-row">
+        <label>Brightness</label>
+        <input type="range" id="brightness" min="100" max="250" value="100">
+        <span class="value" id="brightnessVal">100</span>
+      </div>
+      <div class="slider-row">
+        <label>Bloom radius</label>
+        <input type="range" id="bloomRadius" min="0" max="30" value="0">
+        <span class="value" id="bloomRadiusVal">0</span>
+      </div>
+      <div class="slider-row">
+        <label>Bloom intensity</label>
+        <input type="range" id="bloomIntensity" min="0" max="100" value="0">
+        <span class="value" id="bloomIntensityVal">0</span>
+      </div>
+    </div>
+
+    <!-- 3. Contrast Reduction -->
+    <div class="control-group">
+      <h3>Contrast Reduction</h3>
+      <div class="description">Colors and tones feel flat — less depth between darks and lights. Things blend together.</div>
+      <div class="slider-row">
+        <label>Contrast loss</label>
+        <input type="range" id="contrastLoss" min="0" max="80" value="0">
+        <span class="value" id="contrastLossVal">0</span>
+      </div>
+    </div>
+
+    <!-- 4. Horizontal Band (Scotoma) -->
+    <div class="control-group">
+      <h3>Horizontal Band / Scotoma</h3>
+      <div class="description">A gray or bright horizontal stripe across the center of vision — a persistent visual artifact.</div>
+      <div class="slider-row">
+        <label>Y position</label>
+        <input type="range" id="bandY" min="0" max="100" value="50">
+        <span class="value" id="bandYVal">50</span>
+      </div>
+      <div class="slider-row">
+        <label>Width (height)</label>
+        <input type="range" id="bandWidth" min="0" max="120" value="0">
+        <span class="value" id="bandWidthVal">0</span>
+      </div>
+      <div class="slider-row">
+        <label>Opacity</label>
+        <input type="range" id="bandOpacity" min="0" max="100" value="40">
+        <span class="value" id="bandOpacityVal">40</span>
+      </div>
+      <div class="slider-row">
+        <label>Softness</label>
+        <input type="range" id="bandSoftness" min="0" max="100" value="50">
+        <span class="value" id="bandSoftnessVal">50</span>
+      </div>
+      <div class="slider-row">
+        <label>Brightness</label>
+        <input type="range" id="bandBrightness" min="0" max="100" value="70">
+        <span class="value" id="bandBrightnessVal">70</span>
+      </div>
+    </div>
+
+    <!-- 5. Glare / Bloom on Bright Areas -->
+    <div class="control-group">
+      <h3>Glare / Light Bloom</h3>
+      <div class="description">Bright spots in the image bleed outward aggressively — light sources feel overwhelming and spread.</div>
+      <div class="slider-row">
+        <label>Threshold</label>
+        <input type="range" id="glareThreshold" min="100" max="255" value="220">
+        <span class="value" id="glareThresholdVal">220</span>
+      </div>
+      <div class="slider-row">
+        <label>Spread</label>
+        <input type="range" id="glareSpread" min="0" max="40" value="0">
+        <span class="value" id="glareSpreadVal">0</span>
+      </div>
+      <div class="slider-row">
+        <label>Intensity</label>
+        <input type="range" id="glareIntensity" min="0" max="100" value="0">
+        <span class="value" id="glareIntensityVal">0</span>
+      </div>
+    </div>
+
+    <!-- 6. Peripheral Degradation -->
+    <div class="control-group">
+      <h3>Peripheral Degradation</h3>
+      <div class="description">Vision quality drops off toward the edges — more haze, more noise, less contrast. Center stays clear but periphery is hard to use.</div>
+      <div class="slider-row">
+        <label>Clear zone</label>
+        <input type="range" id="periClearZone" min="5" max="80" value="50">
+        <span class="value" id="periClearZoneVal">50</span>
+      </div>
+      <div class="slider-row">
+        <label>Falloff</label>
+        <input type="range" id="periFalloff" min="5" max="80" value="30">
+        <span class="value" id="periFalloffVal">30</span>
+      </div>
+      <div class="slider-row">
+        <label>Haze intensity</label>
+        <input type="range" id="periHaze" min="0" max="100" value="0">
+        <span class="value" id="periHazeVal">0</span>
+      </div>
+      <div class="slider-row">
+        <label>Extra noise</label>
+        <input type="range" id="periNoise" min="0" max="100" value="0">
+        <span class="value" id="periNoiseVal">0</span>
+      </div>
+    </div>
+
+    <div id="configOutput"></div>
+  </div>
+</div>
+
+<script>
+const img = document.getElementById('originalImg');
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+let sourceImageData = null;
+let animFrameId = null;
+
+// Wait for image to load
+img.onload = () => {
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  ctx.drawImage(img, 0, 0);
+  sourceImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  render();
+};
+if (img.complete) img.onload();
+
+// Collect all sliders
+const sliders = document.querySelectorAll('input[type="range"]');
+sliders.forEach(s => {
+  const valSpan = document.getElementById(s.id + 'Val');
+  s.addEventListener('input', () => {
+    valSpan.textContent = s.value;
+    scheduleRender();
+  });
+});
+
+function scheduleRender() {
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+  animFrameId = requestAnimationFrame(render);
+}
+
+function getVal(id) {
+  return parseFloat(document.getElementById(id).value);
+}
+
+function render() {
+  if (!sourceImageData) return;
+  const w = canvas.width;
+  const h = canvas.height;
+
+  // Start with a copy of the source
+  const imgData = new ImageData(
+    new Uint8ClampedArray(sourceImageData.data),
+    w, h
+  );
+  const d = imgData.data;
+
+  // Read all params
+  const noiseDensity = getVal('noiseDensity') / 100;
+  const noiseDotSize = getVal('noiseDotSize');
+  const noiseContrast = getVal('noiseContrast') / 100;
+
+  const brightness = getVal('brightness') / 100;
+
+  const contrastLoss = getVal('contrastLoss') / 100;
+  const contrastFactor = 1 - contrastLoss;
+
+  const bandY = getVal('bandY') / 100;
+  const bandWidth = getVal('bandWidth');
+  const bandOpacity = getVal('bandOpacity') / 100;
+  const bandSoftness = getVal('bandSoftness') / 100;
+  const bandBrightness = getVal('bandBrightness') / 100 * 255;
+
+  const periClearZone = getVal('periClearZone') / 100;
+  const periFalloff = getVal('periFalloff') / 100;
+  const periHaze = getVal('periHaze') / 100;
+  const periNoise = getVal('periNoise') / 100;
+
+  const cx = w / 2;
+  const cy = h / 2;
+  const maxR = Math.sqrt(cx * cx + cy * cy);
+
+  // Pre-generate noise map for visual static (block-based for dot size)
+  const noiseBlockW = Math.ceil(w / noiseDotSize);
+  const noiseBlockH = Math.ceil(h / noiseDotSize);
+  let noiseMap = null;
+  if (noiseDensity > 0) {
+    noiseMap = new Float32Array(noiseBlockW * noiseBlockH);
+    for (let i = 0; i < noiseMap.length; i++) {
+      if (Math.random() < noiseDensity) {
+        noiseMap[i] = (Math.random() - 0.5) * 2 * noiseContrast * 180;
+      }
+    }
+  }
+
+  // Process pixels
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+
+      // 1. Brightness / overexposure
+      if (brightness !== 1) {
+        r *= brightness;
+        g *= brightness;
+        b *= brightness;
+      }
+
+      // 2. Contrast reduction
+      if (contrastFactor < 1) {
+        r = 128 + (r - 128) * contrastFactor;
+        g = 128 + (g - 128) * contrastFactor;
+        b = 128 + (b - 128) * contrastFactor;
+      }
+
+      // 3. Peripheral degradation
+      if (periHaze > 0 || periNoise > 0) {
+        const dx = (x - cx) / cx;
+        const dy = (y - cy) / cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const normDist = dist / (maxR / Math.min(cx, cy));
+
+        let periFactor = 0;
+        if (normDist > periClearZone) {
+          periFactor = Math.min(1, (normDist - periClearZone) / Math.max(0.01, periFalloff));
+        }
+
+        // Haze toward edges (blend toward gray)
+        if (periHaze > 0 && periFactor > 0) {
+          const hazeAmount = periFactor * periHaze;
+          const gray = 160;
+          r = r + (gray - r) * hazeAmount;
+          g = g + (gray - g) * hazeAmount;
+          b = b + (gray - b) * hazeAmount;
+        }
+
+        // Extra noise in periphery
+        if (periNoise > 0 && periFactor > 0) {
+          const pn = (Math.random() - 0.5) * 2 * periFactor * periNoise * 150;
+          r += pn;
+          g += pn;
+          b += pn;
+        }
+      }
+
+      // 4. Horizontal band (scotoma)
+      if (bandWidth > 0) {
+        const bandCenterY = bandY * h;
+        const halfBand = bandWidth / 2;
+        const distFromBand = Math.abs(y - bandCenterY);
+        if (distFromBand < halfBand) {
+          let bandFactor;
+          if (bandSoftness > 0) {
+            const softZone = halfBand * bandSoftness;
+            const hardZone = halfBand - softZone;
+            if (distFromBand < hardZone) {
+              bandFactor = 1;
+            } else {
+              bandFactor = 1 - (distFromBand - hardZone) / Math.max(1, softZone);
+            }
+          } else {
+            bandFactor = 1;
+          }
+          bandFactor *= bandOpacity;
+          r = r + (bandBrightness - r) * bandFactor;
+          g = g + (bandBrightness - g) * bandFactor;
+          b = b + (bandBrightness - b) * bandFactor;
+        }
+      }
+
+      // 5. Global visual static noise
+      if (noiseMap) {
+        const bx = Math.floor(x / noiseDotSize);
+        const by = Math.floor(y / noiseDotSize);
+        const nv = noiseMap[by * noiseBlockW + bx];
+        if (nv !== 0) {
+          r += nv;
+          g += nv;
+          b += nv;
+        }
+      }
+
+      d[i] = r;
+      d[i + 1] = g;
+      d[i + 2] = b;
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+
+  // 6. Glare / bloom on bright areas (done as a second pass with canvas compositing)
+  const glareSpread = getVal('glareSpread');
+  const glareIntensity = getVal('glareIntensity') / 100;
+  const glareThreshold = getVal('glareThreshold');
+
+  if (glareSpread > 0 && glareIntensity > 0) {
+    // Create a bright-only version
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+    const tCtx = tempCanvas.getContext('2d');
+    tCtx.putImageData(imgData, 0, 0);
+
+    // Threshold: keep only bright pixels
+    const brightData = tCtx.getImageData(0, 0, w, h);
+    const bd = brightData.data;
+    for (let i = 0; i < bd.length; i += 4) {
+      const lum = bd[i] * 0.299 + bd[i + 1] * 0.587 + bd[i + 2] * 0.114;
+      if (lum < glareThreshold) {
+        bd[i] = bd[i + 1] = bd[i + 2] = 0;
+        bd[i + 3] = 0;
+      }
+    }
+    tCtx.putImageData(brightData, 0, 0);
+
+    // Blur the bright areas
+    ctx.save();
+    ctx.filter = `blur(${glareSpread}px)`;
+    ctx.globalAlpha = glareIntensity;
+    ctx.globalCompositeOperation = 'screen';
+    ctx.drawImage(tempCanvas, 0, 0);
+    ctx.restore();
+  }
+}
+
+// Reset
+function resetAll() {
+  sliders.forEach(s => {
+    s.value = s.defaultValue;
+    const valSpan = document.getElementById(s.id + 'Val');
+    valSpan.textContent = s.value;
+  });
+  scheduleRender();
+}
+
+// Copy config
+function copyConfig() {
+  const config = {};
+  sliders.forEach(s => {
+    config[s.id] = parseFloat(s.value);
+  });
+  const json = JSON.stringify(config, null, 2);
+  navigator.clipboard.writeText(json).then(() => {
+    const el = document.getElementById('configOutput');
+    el.style.display = 'block';
+    el.textContent = 'Copied!\n' + json;
+    setTimeout(() => { el.style.display = 'none'; }, 3000);
+  });
+}
+
+// Load config
+function loadConfig() {
+  const json = prompt('Paste config JSON:');
+  if (!json) return;
+  try {
+    const config = JSON.parse(json);
+    Object.entries(config).forEach(([id, val]) => {
+      const s = document.getElementById(id);
+      if (s) {
+        s.value = val;
+        const valSpan = document.getElementById(id + 'Val');
+        if (valSpan) valSpan.textContent = val;
+      }
+    });
+    scheduleRender();
+  } catch (e) {
+    alert('Invalid JSON');
+  }
+}
+</script>
+</body>
+</html>
